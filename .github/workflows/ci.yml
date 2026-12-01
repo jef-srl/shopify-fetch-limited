@@ -44,8 +44,8 @@ jobs:
           retention-days: 1
 
   runtime:
-    # The published package supports Node >= 18: run the dependency-free smoke test
-    # against the built files on the versions the dev tooling cannot run on.
+    # The published package supports Node >= 18: run the smoke test against the built files
+    # on the versions the dev tooling cannot run on. Only the runtime dependency is installed.
     name: Runtime (Node ${{ matrix.node }})
     needs: check
     runs-on: ubuntu-latest
@@ -62,4 +62,5 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
+      - run: npm install --omit=dev --no-save --no-package-lock --ignore-scripts
       - run: node scripts/smoke.mjs

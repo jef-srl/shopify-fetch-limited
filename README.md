@@ -4,7 +4,7 @@
 [![CI](https://github.com/jef-srl/shopify-fetch-limited/actions/workflows/ci.yml/badge.svg)](https://github.com/jef-srl/shopify-fetch-limited/actions/workflows/ci.yml)
 [![license](https://img.shields.io/npm/l/shopify-fetch-limited)](LICENSE)
 
-A tiny rate-limited `fetch` for the Shopify APIs. It has zero dependencies and weighs about 1 KB min+gzip. It runs in Node ≥ 18, in browsers and in browser extensions (MV3 service workers and content scripts).
+A tiny rate-limited `fetch` for the Shopify APIs. It is a Shopify preset of [`rate-limited-fetch`](https://www.npmjs.com/package/rate-limited-fetch), its only dependency, and weighs about 1.3 KB min+gzip together with it. It runs in Node ≥ 18, in browsers and in browser extensions (MV3 service workers and content scripts).
 
 - **`limit`** caps how many requests run at the same time, like p-limit.
 - **`throttle`** caps how many requests start per second, like p-throttle with `interval: 1000`.
@@ -39,15 +39,16 @@ The returned function is `typeof fetch`, so you can pass it to any client that a
 
 ## Options
 
-| Option                  | Default            | Description                                                                                                                        |
-| ----------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `limit`                 | unlimited          | Max concurrent requests                                                                                                            |
-| `throttle`              | unlimited          | Max requests started per second                                                                                                    |
-| `fetch`                 | `globalThis.fetch` | fetch implementation, resolved on every call                                                                                       |
-| `maxRetries`            | `5`                | Retries after a throttled response. When they run out, the last throttled response (429 or THROTTLED) is returned without throwing |
-| `defaultRetryAfterMs`   | `1000`             | Wait used when the response does not say how long to wait                                                                          |
-| `detectGraphqlThrottle` | `true`             | Inspect JSON responses from `/graphql` and `/graphql.json` URLs                                                                    |
-| `onThrottle`            | —                  | `({ url, attempt, waitMs, reason }) => void`, called before each retry                                                             |
+| Option                  | Default            | Description                                                                                                                                                                            |
+| ----------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `limit`                 | unlimited          | Max concurrent requests                                                                                                                                                                |
+| `throttle`              | unlimited          | Max requests started per second                                                                                                                                                        |
+| `fetch`                 | `globalThis.fetch` | fetch implementation, resolved on every call                                                                                                                                           |
+| `maxRetries`            | `5`                | Retries after a throttled response. When they run out, the last throttled response (429 or THROTTLED) is returned without throwing                                                     |
+| `defaultRetryAfterMs`   | `1000`             | Wait used when the response does not say how long to wait                                                                                                                              |
+| `detectGraphqlThrottle` | `true`             | Inspect JSON responses from `/graphql` and `/graphql.json` URLs. When `false`, only HTTP 429 is handled                                                                                |
+| `detect`                | Shopify detector   | Custom rate limit detector, as in [`rate-limited-fetch`](https://github.com/jef-srl/rate-limited-fetch#custom-detectors). Replaces the Shopify one and ignores `detectGraphqlThrottle` |
+| `onThrottle`            | —                  | `({ url, attempt, waitMs, reason }) => void`, called before each retry                                                                                                                 |
 
 ## How it works
 
@@ -56,7 +57,14 @@ The returned function is `typeof fetch`, so you can pass it to any client that a
 - The request body is cloned on every attempt, so POST requests are retried correctly.
 - An `AbortSignal` that fires while the request is queued removes it from the queue and rejects with `signal.reason`.
 - Network errors are passed to the caller and never retried.
-- `parseRetryAfter`, `graphqlThrottleWaitMs` and `detectThrottle` are exported as well. Tree shaking drops them if you don't use them.
+- `detectShopifyThrottle(res, req)` is exported, so you can combine it with your own checks and pass the result as `detect`. `graphqlThrottleWaitMs`, and `detect429` and `parseRetryAfter` from `rate-limited-fetch`, are exported as well.
+- For APIs other than Shopify, use `rate-limited-fetch` directly.
+
+## Upgrading from 0.1
+
+- `detectThrottle(res, url, defaultMs, graphql)` is replaced by `detectShopifyThrottle(res, req)`, which has the `rate-limited-fetch` detector signature. It returns `waitMs: undefined` (429 without `Retry-After`) or `0` (THROTTLED without cost info) instead of the default wait: `getRateLimitedFetch` applies `defaultRetryAfterMs`.
+- `Throttled.reason` is now a `string`, and the `ThrottleReason` type is gone.
+- `getRateLimitedFetch` and its options are unchanged, with the new `detect` option added.
 
 ## Development
 

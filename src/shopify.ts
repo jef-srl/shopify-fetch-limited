@@ -1,13 +1,4 @@
-import type { Throttled } from './types';
-
-/** Parses a `Retry-After` header (seconds, possibly decimal, or HTTP date) into ms. */
-export function parseRetryAfter(value: string | null, now = Date.now()): number | undefined {
-  if (!value || !value.trim()) return undefined;
-  const seconds = Number(value);
-  if (!isNaN(seconds)) return seconds >= 0 ? Math.ceil(seconds * 1000) : undefined;
-  const date = Date.parse(value);
-  return isNaN(date) ? undefined : Math.max(0, date - now);
-}
+import { detect429, type Throttled } from 'rate-limited-fetch';
 
 interface GraphqlBody {
   errors?: { extensions?: { code?: string } }[];
@@ -34,25 +25,21 @@ export function graphqlThrottleWaitMs(body: unknown): number | undefined {
   return wait > 0 && isFinite(wait) ? Math.ceil(wait * 1000) : 0;
 }
 
-/** Tells whether a Shopify response was rate limited and how long to wait. Never consumes `res`. */
-export async function detectThrottle(
-  res: Response,
-  url: string,
-  defaultMs: number,
-  graphql = true
-): Promise<Throttled | undefined> {
-  if (res.status === 429) {
-    return { reason: '429', waitMs: parseRetryAfter(res.headers.get('retry-after')) || defaultMs };
-  }
+/**
+ * Detector for the Shopify APIs: HTTP 429 with `Retry-After`, or a JSON 200 from a `/graphql`
+ * or `/graphql.json` URL with a `THROTTLED` error. Never consumes `res`.
+ */
+export async function detectShopifyThrottle(res: Response, req: Request): Promise<Throttled | undefined> {
+  const throttled = detect429(res);
+  if (throttled) return throttled;
   if (
-    graphql &&
     res.ok &&
-    /\/graphql(\.json)?$/.test(new URL(url).pathname) &&
+    /\/graphql(\.json)?$/.test(new URL(req.url).pathname) &&
     /json/.test(res.headers.get('content-type') || '')
   ) {
     try {
-      const wait = graphqlThrottleWaitMs(await res.clone().json());
-      if (wait !== undefined) return { reason: 'THROTTLED', waitMs: wait || defaultMs };
+      const waitMs = graphqlThrottleWaitMs(await res.clone().json());
+      if (waitMs !== undefined) return { reason: 'THROTTLED', waitMs };
     } catch {
       // not JSON after all: not throttled
     }

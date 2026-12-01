@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectThrottle, graphqlThrottleWaitMs, parseRetryAfter } from '../src/shopify';
+import { detectShopifyThrottle, graphqlThrottleWaitMs } from '../src/shopify';
 
 const throttledBody = (requested = 101, available = 50, restoreRate = 50) => ({
   errors: [{ message: 'Throttled', extensions: { code: 'THROTTLED' } }],
@@ -10,28 +10,6 @@ const throttledBody = (requested = 101, available = 50, restoreRate = 50) => ({
       throttleStatus: { maximumAvailable: 1000, currentlyAvailable: available, restoreRate },
     },
   },
-});
-
-describe('parseRetryAfter', () => {
-  it('parses integer and decimal seconds', () => {
-    expect(parseRetryAfter('2')).toBe(2000);
-    expect(parseRetryAfter('2.0')).toBe(2000);
-    expect(parseRetryAfter('0.25')).toBe(250);
-  });
-
-  it('parses an HTTP date relative to now', () => {
-    const now = Date.parse('Tue, 01 Dec 2026 10:00:00 GMT');
-    expect(parseRetryAfter('Tue, 01 Dec 2026 10:00:03 GMT', now)).toBe(3000);
-    expect(parseRetryAfter('Tue, 01 Dec 2026 09:00:00 GMT', now)).toBe(0);
-  });
-
-  it('returns undefined for missing or invalid values', () => {
-    expect(parseRetryAfter(null)).toBeUndefined();
-    expect(parseRetryAfter('')).toBeUndefined();
-    expect(parseRetryAfter('  ')).toBeUndefined();
-    expect(parseRetryAfter('-1')).toBeUndefined();
-    expect(parseRetryAfter('soon')).toBeUndefined();
-  });
 });
 
 describe('graphqlThrottleWaitMs', () => {
@@ -53,50 +31,51 @@ describe('graphqlThrottleWaitMs', () => {
   });
 });
 
-describe('detectThrottle', () => {
-  const gql = 'https://shop.myshopify.com/admin/api/2026-10/graphql.json';
+describe('detectShopifyThrottle', () => {
+  const gql = new Request('https://shop.myshopify.com/admin/api/2026-10/graphql.json', { method: 'POST' });
+  const rest = new Request('https://shop.myshopify.com/admin/api/2026-10/products.json');
   const json = { 'content-type': 'application/json; charset=utf-8' };
 
-  it('detects 429 with Retry-After or default', async () => {
+  it('detects 429 with or without Retry-After', async () => {
     const withHeader = new Response('', { status: 429, headers: { 'Retry-After': '2.0' } });
-    expect(await detectThrottle(withHeader, gql, 1000)).toEqual({ reason: '429', waitMs: 2000 });
+    expect(await detectShopifyThrottle(withHeader, rest)).toEqual({ reason: '429', waitMs: 2000 });
     const without = new Response('', { status: 429 });
-    expect(await detectThrottle(without, gql, 1000)).toEqual({ reason: '429', waitMs: 1000 });
+    expect(await detectShopifyThrottle(without, gql)).toEqual({ reason: '429', waitMs: undefined });
   });
 
   it('detects GraphQL THROTTLED without consuming the body', async () => {
     const res = new Response(JSON.stringify(throttledBody()), { headers: json });
-    expect(await detectThrottle(res, gql, 1000)).toEqual({ reason: 'THROTTLED', waitMs: 1020 });
+    expect(await detectShopifyThrottle(res, gql)).toEqual({ reason: 'THROTTLED', waitMs: 1020 });
     expect(res.bodyUsed).toBe(false);
   });
 
-  it('falls back to the default wait when THROTTLED has no cost info', async () => {
+  it('leaves the wait to the default when THROTTLED has no cost info', async () => {
     const body = JSON.stringify({ errors: [{ extensions: { code: 'THROTTLED' } }] });
-    const res = new Response(body, { headers: json });
-    expect(await detectThrottle(res, gql, 750)).toEqual({ reason: 'THROTTLED', waitMs: 750 });
+    expect(await detectShopifyThrottle(new Response(body, { headers: json }), gql)).toEqual({
+      reason: 'THROTTLED',
+      waitMs: 0,
+    });
   });
 
-  it('ignores THROTTLED bodies on non GraphQL urls or when disabled', async () => {
+  it('ignores THROTTLED bodies on non GraphQL urls', async () => {
     const body = JSON.stringify(throttledBody());
-    const rest = 'https://shop.myshopify.com/admin/api/2026-10/products.json';
-    expect(await detectThrottle(new Response(body, { headers: json }), rest, 1000)).toBeUndefined();
-    expect(await detectThrottle(new Response(body, { headers: json }), gql, 1000, false)).toBeUndefined();
+    expect(await detectShopifyThrottle(new Response(body, { headers: json }), rest)).toBeUndefined();
   });
 
   it('ignores GraphQL errors other than 429 and responses without content-type', async () => {
     const body = JSON.stringify(throttledBody());
     const serverError = new Response(body, { status: 500, headers: json });
-    expect(await detectThrottle(serverError, gql, 1000)).toBeUndefined();
+    expect(await detectShopifyThrottle(serverError, gql)).toBeUndefined();
     const noType = new Response(new Blob([body]));
     expect(noType.headers.get('content-type')).toBeNull();
-    expect(await detectThrottle(noType, gql, 1000)).toBeUndefined();
+    expect(await detectShopifyThrottle(noType, gql)).toBeUndefined();
   });
 
   it('ignores ok and non-JSON responses', async () => {
     const ok = new Response('{"data":{}}', { headers: json });
-    expect(await detectThrottle(ok, gql, 1000)).toBeUndefined();
+    expect(await detectShopifyThrottle(ok, gql)).toBeUndefined();
     expect(await ok.json()).toEqual({ data: {} });
     const broken = new Response('not json', { headers: json });
-    expect(await detectThrottle(broken, gql, 1000)).toBeUndefined();
+    expect(await detectShopifyThrottle(broken, gql)).toBeUndefined();
   });
 });

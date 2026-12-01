@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRateLimitedFetch } from '../src/index';
 
+// Queueing, pausing, retries and aborts are tested in rate-limited-fetch: these tests cover
+// the Shopify preset wired into it.
 const REST = 'https://shop.myshopify.com/admin/api/2026-10/products.json';
 const GQL = 'https://shop.myshopify.com/admin/api/2026-10/graphql.json';
 const JSON_HEADERS = { 'content-type': 'application/json' };
@@ -11,17 +13,19 @@ const tooMany = (retryAfter = '2.0') =>
     headers: { 'Retry-After': retryAfter },
   });
 
-const throttled = () =>
+const throttled = (cost = true) =>
   new Response(
     JSON.stringify({
       errors: [{ message: 'Throttled', extensions: { code: 'THROTTLED' } }],
-      extensions: {
-        cost: {
-          requestedQueryCost: 150,
-          actualQueryCost: null,
-          throttleStatus: { maximumAvailable: 2000, currentlyAvailable: 50, restoreRate: 100 },
-        },
-      },
+      extensions: cost
+        ? {
+            cost: {
+              requestedQueryCost: 150,
+              actualQueryCost: null,
+              throttleStatus: { maximumAvailable: 2000, currentlyAvailable: 50, restoreRate: 100 },
+            },
+          }
+        : {},
     }),
     { headers: JSON_HEADERS }
   );
@@ -41,6 +45,8 @@ function mockFetch(responses: (() => Response)[]) {
   return { fn: fn as unknown as typeof fetch, calls };
 }
 
+const gqlInit = { method: 'POST', body: '{"query":"{ shop { name } }"}' };
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -48,137 +54,67 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('getRateLimitedFetch', () => {
-  it('passes requests through and returns the untouched response', async () => {
-    const m = mockFetch([() => ok('{"products":[]}')]);
-    const f = getRateLimitedFetch({ fetch: m.fn });
-    const res = await f(REST);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ products: [] });
-  });
-
+describe('getRateLimitedFetch (Shopify)', () => {
   it('waits Retry-After on 429 and retries', async () => {
     const m = mockFetch([() => tooMany('2.0')]);
     const onThrottle = vi.fn();
     const f = getRateLimitedFetch({ fetch: m.fn, onThrottle });
     const p = f(REST);
-    await vi.advanceTimersByTimeAsync(1999);
-    expect(m.calls).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(1);
-    const res = await p;
-    expect(res.status).toBe(200);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect((await p).status).toBe(200);
     expect(m.calls.map((c) => c.at)).toEqual([0, 2000]);
     expect(onThrottle).toHaveBeenCalledWith({ url: REST, attempt: 1, reason: '429', waitMs: 2000 });
   });
 
-  it('retries GraphQL THROTTLED responses after the restore time', async () => {
+  it('retries GraphQL THROTTLED responses after the restore time, with the same body', async () => {
     const m = mockFetch([throttled]);
-    const f = getRateLimitedFetch({ fetch: m.fn });
-    const p = f(GQL, { method: 'POST', body: '{"query":"{ shop { name } }"}' });
+    const onThrottle = vi.fn();
+    const f = getRateLimitedFetch({ fetch: m.fn, limit: 1, onThrottle });
+    const p = f(GQL, gqlInit);
     await vi.advanceTimersByTimeAsync(1000);
     const res = await p;
     expect(await res.json()).toEqual({ ok: true });
-    expect(m.calls.map((c) => c.at)).toEqual([0, 1000]);
+    expect(m.calls.map((c) => [c.at, c.body])).toEqual([
+      [0, gqlInit.body],
+      [1000, gqlInit.body],
+    ]);
+    expect(onThrottle).toHaveBeenCalledWith({ url: GQL, attempt: 1, reason: 'THROTTLED', waitMs: 1000 });
   });
 
-  it('sends the same body again on retry', async () => {
-    const m = mockFetch([() => tooMany('1')]);
-    const f = getRateLimitedFetch({ fetch: m.fn });
-    const body = JSON.stringify({ product: { title: 'Hat' } });
-    const p = f(REST, { method: 'POST', body, headers: JSON_HEADERS });
-    await vi.advanceTimersByTimeAsync(1000);
-    await p;
-    expect(m.calls.map((c) => c.body)).toEqual([body, body]);
-  });
-
-  it('returns the last throttled response after maxRetries', async () => {
-    const m = mockFetch([() => tooMany('1'), () => tooMany('1'), () => tooMany('1')]);
-    const f = getRateLimitedFetch({ fetch: m.fn, maxRetries: 2 });
-    const p = f(REST);
-    await vi.advanceTimersByTimeAsync(5000);
-    const res = await p;
-    expect(res.status).toBe(429);
-    expect(m.calls).toHaveLength(3);
-  });
-
-  it('uses defaultRetryAfterMs when Retry-After is missing', async () => {
-    const m = mockFetch([() => new Response('', { status: 429 })]);
+  it('uses defaultRetryAfterMs when THROTTLED has no cost info', async () => {
+    const m = mockFetch([() => throttled(false)]);
     const f = getRateLimitedFetch({ fetch: m.fn, defaultRetryAfterMs: 300 });
-    const p = f(REST);
+    const p = f(GQL, gqlInit);
     await vi.advanceTimersByTimeAsync(300);
     await p;
     expect(m.calls.map((c) => c.at)).toEqual([0, 300]);
   });
 
-  it('holds back other requests during the pause and retries the throttled one first', async () => {
-    const m = mockFetch([() => tooMany('1')]);
-    const f = getRateLimitedFetch({ fetch: m.fn, limit: 1 });
-    const p1 = f(`${REST}?n=1`);
-    const p2 = f(`${REST}?n=2`);
-    await vi.advanceTimersByTimeAsync(999);
+  it('only handles 429 when detectGraphqlThrottle is false', async () => {
+    const m = mockFetch([throttled, () => tooMany('1')]);
+    const f = getRateLimitedFetch({ fetch: m.fn, detectGraphqlThrottle: false });
+    expect((await f(GQL, gqlInit)).status).toBe(200);
     expect(m.calls).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(1);
-    await Promise.all([p1, p2]);
-    expect(m.calls.map((c) => [c.at, new URL(c.url).search])).toEqual([
-      [0, '?n=1'],
-      [1000, '?n=1'],
-      [1000, '?n=2'],
-    ]);
-  });
-
-  it('applies limit and throttle together', async () => {
-    const m = mockFetch([]);
-    const f = getRateLimitedFetch({ fetch: m.fn, limit: 1, throttle: 2 });
-    const all = Promise.all(Array.from({ length: 4 }, (_, i) => f(`${REST}?n=${i}`)));
-    await vi.advanceTimersByTimeAsync(1000);
-    await all;
-    expect(m.calls.map((c) => c.at)).toEqual([0, 0, 1000, 1000]);
-  });
-
-  it('rejects a request aborted while waiting', async () => {
-    const m = mockFetch([() => tooMany('5')]);
-    const f = getRateLimitedFetch({ fetch: m.fn });
-    const p1 = f(REST);
-    await vi.advanceTimersByTimeAsync(0);
-    const ctrl = new AbortController();
-    const p2 = f(REST, { signal: ctrl.signal });
-    ctrl.abort();
-    await expect(p2).rejects.toMatchObject({ name: 'AbortError' });
-    await vi.advanceTimersByTimeAsync(5000);
-    await p1;
-    expect(m.calls).toHaveLength(2);
-  });
-
-  it('retries even when discarding the throttled body fails', async () => {
-    const broken = {
-      status: 429,
-      ok: false,
-      headers: new Headers({ 'Retry-After': '1' }),
-      body: { cancel: () => Promise.reject(new Error('already closed')) },
-    } as unknown as Response;
-    const m = mockFetch([() => broken]);
-    const f = getRateLimitedFetch({ fetch: m.fn });
     const p = f(REST);
     await vi.advanceTimersByTimeAsync(1000);
-    expect((await p).status).toBe(200);
-    expect(m.calls).toHaveLength(2);
+    await p;
+    expect(m.calls).toHaveLength(3);
   });
 
-  it('propagates network errors without retrying', async () => {
-    const fn = vi.fn(async () => {
-      throw new TypeError('Failed to fetch');
-    });
-    const f = getRateLimitedFetch({ fetch: fn as unknown as typeof fetch });
-    await expect(f(REST)).rejects.toThrow('Failed to fetch');
-    expect(fn).toHaveBeenCalledTimes(1);
+  it('uses a custom detector instead of the Shopify one', async () => {
+    const m = mockFetch([throttled]);
+    const detect = vi.fn(() => undefined);
+    const f = getRateLimitedFetch({ fetch: m.fn, detect });
+    await f(GQL, gqlInit);
+    expect(detect).toHaveBeenCalledTimes(1);
+    expect(m.calls).toHaveLength(1);
   });
 
   it('uses globalThis.fetch at call time when no fetch is given', async () => {
     const m = mockFetch([]);
     vi.stubGlobal('fetch', m.fn);
     try {
-      const f = getRateLimitedFetch();
-      expect((await f(REST)).status).toBe(200);
+      expect((await getRateLimitedFetch()(REST)).status).toBe(200);
       expect(m.calls).toHaveLength(1);
     } finally {
       vi.unstubAllGlobals();

@@ -1,7 +1,7 @@
 {
   "name": "shopify-fetch-limited",
   "version": "0.1.1",
-  "description": "Tiny rate-limited fetch for Shopify APIs: concurrency limit, per-second throttle, automatic wait and retry on HTTP 429 and GraphQL THROTTLED. Works in browsers, Node and browser extensions.",
+  "description": "Tiny rate-limited fetch for Shopify APIs: concurrency limit, per-second throttle, automatic wait and retry on HTTP 429 and GraphQL THROTTLED. Built on rate-limited-fetch. Works in browsers, Node and browser extensions.",
   "license": "MIT",
   "author": "JEF S.r.l.",
   "homepage": "https://github.com/jef-srl/shopify-fetch-limited#readme",
@@ -70,6 +70,9 @@
     "graphql",
     "browser-extension"
   ],
+  "dependencies": {
+    "rate-limited-fetch": "^0.2.0"
+  },
   "packageManager": "pnpm@12.21.0",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
