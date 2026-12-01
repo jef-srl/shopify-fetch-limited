@@ -6,16 +6,17 @@
 
 Requires Node ≥ 22 for the dev tooling and pnpm (version pinned in `packageManager`).
 
-| Command | What it does |
-| --- | --- |
-| `pnpm lint` | ESLint on `src` and `test` only |
-| `pnpm typecheck` | `tsc --noEmit` |
-| `pnpm test` / `pnpm test:coverage` | vitest, projects `node` and `browser` (happy-dom). Coverage threshold is 100% |
-| `pnpm build` | tsdown → `dist/index.{js,cjs,d.ts,d.cts}` |
-| `pnpm size` | fails if `dist/index.js` exceeds 1536 B min+gzip |
-| `pnpm smoke` | dependency-free runtime test of `dist` (ESM + CJS) against a local HTTP server |
+| Command                            | What it does                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| `pnpm format` / `format:check`     | Prettier on the whole repo (`.prettierrc.mjs`, `.prettierignore`)              |
+| `pnpm lint` / `lint:fix`           | ESLint on `src` and `test` only, Prettier included as an ESLint rule           |
+| `pnpm typecheck`                   | `tsc --noEmit`                                                                 |
+| `pnpm test` / `pnpm test:coverage` | vitest, projects `node` and `browser` (happy-dom). Coverage threshold is 100%  |
+| `pnpm build`                       | tsdown → `dist/index.{js,cjs,d.ts,d.cts}`                                      |
+| `pnpm size`                        | fails if `dist/index.js` exceeds 1536 B min+gzip                               |
+| `pnpm smoke`                       | dependency-free runtime test of `dist` (ESM + CJS) against a local HTTP server |
 
-Run `lint`, `typecheck`, `test:coverage`, `build`, `size` and `smoke` before proposing a commit or a PR.
+Run `format:check`, `lint`, `typecheck`, `test:coverage`, `build`, `size` and `smoke` before proposing a commit or a PR.
 
 ## Layout
 
@@ -35,6 +36,7 @@ Run `lint`, `typecheck`, `test:coverage`, `build`, `size` and `smoke` before pro
 - **100% coverage** of `src` is enforced. Remove unreachable branches instead of excluding them.
 - **TypeScript is pinned to `~6.0`** because typescript-eslint 8 does not support TS 7 yet (peer `<6.1`). Upgrade both together.
 - **ESLint** uses the flat config with `defineConfig` from `eslint/config` and includes `src` and `test` explicitly (`files` plus `eslint src test`). Don't add ignore lists.
+- **Prettier** settings match the team's other libraries: single quotes, `printWidth: 120`, `trailingComma: 'es5'`. ESLint runs it through `eslint-plugin-prettier/recommended`, which also disables conflicting style rules. `CHANGELOG.md` is excluded because release-it generates it. VS Code settings are in `.vscode/settings.json` (format with Prettier, LF line endings).
 - **Public API changes** (options, exports, behaviour) must update `README.md`.
 
 ## Git conventions

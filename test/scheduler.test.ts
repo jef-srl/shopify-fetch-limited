@@ -64,7 +64,7 @@ describe('createScheduler', () => {
       s.schedule(async () => {
         starts.push(Date.now() - t0);
         return i;
-      }),
+      })
     );
     await vi.advanceTimersByTimeAsync(2500);
     expect(await Promise.all(results)).toEqual([0, 1, 2, 3, 4]);
@@ -126,9 +126,7 @@ describe('createScheduler', () => {
   it('rejects immediately when the signal is already aborted', async () => {
     const s = createScheduler();
     const task = vi.fn(async () => 1);
-    await expect(s.schedule(task, AbortSignal.abort(new Error('early')))).rejects.toThrow(
-      'early',
-    );
+    await expect(s.schedule(task, AbortSignal.abort(new Error('early')))).rejects.toThrow('early');
     expect(task).not.toHaveBeenCalled();
   });
 });

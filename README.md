@@ -39,15 +39,15 @@ The returned function is `typeof fetch`, so you can pass it to any client that a
 
 ## Options
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `limit` | unlimited | Max concurrent requests |
-| `throttle` | unlimited | Max requests started per second |
-| `fetch` | `globalThis.fetch` | fetch implementation, resolved on every call |
-| `maxRetries` | `5` | Retries after a throttled response. When they run out, the last throttled response (429 or THROTTLED) is returned without throwing |
-| `defaultRetryAfterMs` | `1000` | Wait used when the response does not say how long to wait |
-| `detectGraphqlThrottle` | `true` | Inspect JSON responses from `/graphql` and `/graphql.json` URLs |
-| `onThrottle` | — | `({ url, attempt, waitMs, reason }) => void`, called before each retry |
+| Option                  | Default            | Description                                                                                                                        |
+| ----------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `limit`                 | unlimited          | Max concurrent requests                                                                                                            |
+| `throttle`              | unlimited          | Max requests started per second                                                                                                    |
+| `fetch`                 | `globalThis.fetch` | fetch implementation, resolved on every call                                                                                       |
+| `maxRetries`            | `5`                | Retries after a throttled response. When they run out, the last throttled response (429 or THROTTLED) is returned without throwing |
+| `defaultRetryAfterMs`   | `1000`             | Wait used when the response does not say how long to wait                                                                          |
+| `detectGraphqlThrottle` | `true`             | Inspect JSON responses from `/graphql` and `/graphql.json` URLs                                                                    |
+| `onThrottle`            | —                  | `({ url, attempt, waitMs, reason }) => void`, called before each retry                                                             |
 
 ## How it works
 

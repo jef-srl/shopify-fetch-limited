@@ -18,8 +18,7 @@ export function createScheduler(limit = Infinity, perSecond = Infinity): Schedul
     while (queue.length && active < limit) {
       const now = Date.now();
       while (starts.length && starts[0]! <= now - WINDOW) starts.shift();
-      const wake =
-        pausedUntil > now ? pausedUntil : starts.length >= perSecond ? starts[0]! + WINDOW : 0;
+      const wake = pausedUntil > now ? pausedUntil : starts.length >= perSecond ? starts[0]! + WINDOW : 0;
       if (wake) {
         clearTimeout(timer);
         timer = setTimeout(pump, wake - now);

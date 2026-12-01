@@ -15,7 +15,7 @@
     "publish": false
   },
   "hooks": {
-    "before:init": ["pnpm lint", "pnpm typecheck", "pnpm test:coverage"],
+    "before:init": ["pnpm format:check", "pnpm lint", "pnpm typecheck", "pnpm test:coverage"],
     "after:bump": ["pnpm build", "pnpm size", "pnpm smoke"]
   },
   "plugins": {

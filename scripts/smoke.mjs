@@ -7,7 +7,10 @@ import { createRequire } from 'node:module';
 const esm = await import('../dist/index.js');
 const cjs = createRequire(import.meta.url)('../dist/index.cjs');
 
-for (const [format, { getRateLimitedFetch }] of [['esm', esm], ['cjs', cjs]]) {
+for (const [format, { getRateLimitedFetch }] of [
+  ['esm', esm],
+  ['cjs', cjs],
+]) {
   let calls = 0;
   const server = createServer((req, res) => {
     calls++;

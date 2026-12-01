@@ -23,8 +23,7 @@ export function getRateLimitedFetch(options: RateLimitedFetchOptions = {}): type
   const scheduler = createScheduler(limit, throttle);
 
   // Never call fetch as a method of another object: "Illegal invocation" in browsers/extensions.
-  const send = (req: Request): Promise<Response> =>
-    customFetch ? customFetch(req) : globalThis.fetch(req);
+  const send = (req: Request): Promise<Response> => (customFetch ? customFetch(req) : globalThis.fetch(req));
 
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
@@ -32,18 +31,13 @@ export function getRateLimitedFetch(options: RateLimitedFetchOptions = {}): type
       const [res, throttled] = await scheduler.schedule(
         async (): Promise<[Response, Throttled | undefined]> => {
           const res = await send(request.clone());
-          const throttled = await detectThrottle(
-            res,
-            request.url,
-            defaultRetryAfterMs,
-            detectGraphqlThrottle,
-          );
+          const throttled = await detectThrottle(res, request.url, defaultRetryAfterMs, detectGraphqlThrottle);
           // Pause before releasing the slot, so no queued request slips through.
           if (throttled) scheduler.pause(throttled.waitMs);
           return [res, throttled];
         },
         request.signal,
-        attempt > 0,
+        attempt > 0
       );
       if (!throttled || attempt >= maxRetries) return res;
       onThrottle?.({ url: request.url, attempt: attempt + 1, ...throttled });

@@ -80,9 +80,7 @@ describe('detectThrottle', () => {
     const body = JSON.stringify(throttledBody());
     const rest = 'https://shop.myshopify.com/admin/api/2026-10/products.json';
     expect(await detectThrottle(new Response(body, { headers: json }), rest, 1000)).toBeUndefined();
-    expect(
-      await detectThrottle(new Response(body, { headers: json }), gql, 1000, false),
-    ).toBeUndefined();
+    expect(await detectThrottle(new Response(body, { headers: json }), gql, 1000, false)).toBeUndefined();
   });
 
   it('ignores GraphQL errors other than 429 and responses without content-type', async () => {

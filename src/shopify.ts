@@ -30,9 +30,7 @@ export function graphqlThrottleWaitMs(body: unknown): number | undefined {
   }
   const cost = b.extensions?.cost;
   const status = cost?.throttleStatus;
-  const wait =
-    ((cost?.requestedQueryCost ?? NaN) - (status?.currentlyAvailable ?? NaN)) /
-    (status?.restoreRate ?? NaN);
+  const wait = ((cost?.requestedQueryCost ?? NaN) - (status?.currentlyAvailable ?? NaN)) / (status?.restoreRate ?? NaN);
   return wait > 0 && isFinite(wait) ? Math.ceil(wait * 1000) : 0;
 }
 
@@ -41,7 +39,7 @@ export async function detectThrottle(
   res: Response,
   url: string,
   defaultMs: number,
-  graphql = true,
+  graphql = true
 ): Promise<Throttled | undefined> {
   if (res.status === 429) {
     return { reason: '429', waitMs: parseRetryAfter(res.headers.get('retry-after')) || defaultMs };

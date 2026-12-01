@@ -23,7 +23,7 @@ const throttled = () =>
         },
       },
     }),
-    { headers: JSON_HEADERS },
+    { headers: JSON_HEADERS }
   );
 
 const ok = (body = '{"ok":true}') => new Response(body, { headers: JSON_HEADERS });
