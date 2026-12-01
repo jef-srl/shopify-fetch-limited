@@ -25,7 +25,7 @@ Run `format:check`, `lint`, `typecheck`, `test:coverage`, `build`, `size` and `s
 - `src/index.ts`: `getRateLimitedFetch`, a thin wrapper over the core one that picks the detector (`detect` option, else `detectShopifyThrottle`, else `detect429` when `detectGraphqlThrottle` is false). Re-exports `detect429`, `parseRetryAfter` and the core types.
 - `src/shopify.ts`: `graphqlThrottleWaitMs` (pure) and `detectShopifyThrottle(res, req)`. The detector never consumes the response body; it reads `res.clone()`. It returns `waitMs: 0` when the wait cannot be computed, so the core applies `defaultRetryAfterMs`.
 - `test/`: one file per module. `fetch.test.ts` also runs under happy-dom and covers only the Shopify wiring; scheduler and retry behaviour are tested in the core. Use fake timers and inject a mock `fetch`.
-- `scripts/check-size.mjs`, `scripts/smoke.mjs`: plain Node scripts, outside lint and typecheck. They must keep running on Node 18. In CI the Node 18/20 job installs only the runtime dependency (`npm install --omit=dev`) before the smoke test.
+- `scripts/check-size.mjs`, `scripts/smoke.mjs`: plain Node scripts, outside lint and typecheck. They must keep running on Node 18. In CI the Node 18/20 job unpacks only the runtime dependency (`npm pack`) into `node_modules` before the smoke test.
 
 ## Constraints
 

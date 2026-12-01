@@ -45,7 +45,7 @@ jobs:
 
   runtime:
     # The published package supports Node >= 18: run the smoke test against the built files
-    # on the versions the dev tooling cannot run on. Only the runtime dependency is installed.
+    # on the versions the dev tooling cannot run on.
     name: Runtime (Node ${{ matrix.node }})
     needs: check
     runs-on: ubuntu-latest
@@ -62,5 +62,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-      - run: npm install --omit=dev --no-save --no-package-lock --ignore-scripts
+      # npm install would resolve the whole dev tree (and crashes on npm 10): unpack only the runtime dependency.
+      - name: Install rate-limited-fetch
+        run: |
+          spec="rate-limited-fetch@$(node -p "require('./package.json').dependencies['rate-limited-fetch']")"
+          mkdir -p node_modules/rate-limited-fetch
+          tar -xzf "$(npm pack "$spec" --silent)" -C node_modules/rate-limited-fetch --strip-components=1
       - run: node scripts/smoke.mjs
