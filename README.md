@@ -13,8 +13,12 @@ A tiny rate-limited `fetch` for the Shopify APIs. It has zero dependencies and w
 
 ## Install
 
+The package is published on npm as [`shopify-fetch-limited`](https://www.npmjs.com/package/shopify-fetch-limited).
+
 ```sh
 npm install shopify-fetch-limited
+# or
+pnpm add shopify-fetch-limited
 ```
 
 ## Usage

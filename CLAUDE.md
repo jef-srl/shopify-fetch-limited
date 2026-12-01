@@ -59,4 +59,6 @@ Releases happen in two steps, with no tokens or secrets.
 
 `pnpm release --dry-run` shows what would happen without changing anything.
 
+Tags are immutable. The repository ruleset "Immutable release tags" blocks deleting or moving `v*` tags, and GitHub immutable releases are enabled. A wrong release cannot be retagged: fix it with a new version, and `npm deprecate` the bad one if needed.
+
 Trusted publishing is configured on npmjs.com → package → Settings → Trusted publishing, with GitHub Actions, repo `jef-srl/shopify-fetch-limited` and workflow `publish.yml`.
