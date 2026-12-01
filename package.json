@@ -1,6 +1,6 @@
 {
   "name": "shopify-fetch-limited",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Tiny rate-limited fetch for Shopify APIs: concurrency limit, per-second throttle, automatic wait and retry on HTTP 429 and GraphQL THROTTLED. Built on rate-limited-fetch. Works in browsers, Node and browser extensions.",
   "license": "MIT",
   "author": "JEF S.r.l.",
