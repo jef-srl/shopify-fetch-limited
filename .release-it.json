@@ -3,16 +3,16 @@
   "git": {
     "requireBranch": "main",
     "requireCleanWorkingDir": true,
-    "commitMessage": "chore(release): v${version}",
+    "commitMessage": "chore: release v${version}",
     "tagName": "v${version}",
-    "tagAnnotation": "v${version}"
+    "tagAnnotation": "v${version}",
+    "push": true
   },
   "github": {
-    "release": true,
-    "releaseName": "v${version}"
+    "release": false
   },
   "npm": {
-    "publish": true
+    "publish": false
   },
   "hooks": {
     "before:init": ["pnpm lint", "pnpm typecheck", "pnpm test:coverage"],

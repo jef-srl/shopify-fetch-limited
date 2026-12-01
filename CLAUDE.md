@@ -45,15 +45,18 @@ Run `lint`, `typecheck`, `test:coverage`, `build`, `size` and `smoke` before pro
 
 ## Release
 
-Releases come from the **Release** workflow (`.github/workflows/release.yml`), started manually on `main`:
+Releases happen in two steps, with no tokens or secrets.
 
-1. GitHub → Actions → Release → Run workflow. Pick `increment` (`auto` derives it from the commits) and optionally `dry-run`.
-2. release-it (`.release-it.json`) runs `lint`, `typecheck` and `test:coverage`. It bumps the version, then runs `build`, `size` and `smoke`. It updates `CHANGELOG.md`, commits `chore(release): vX.Y.Z`, tags `vX.Y.Z`, pushes, creates the GitHub release and publishes to npm with provenance.
+1. **Locally, on a clean `main`:** run `pnpm release`, which uses release-it with `.release-it.json`. Pass `patch`, `minor` or `major` to force the increment; without one, release-it derives it from the Conventional Commits.
+   - It runs `lint`, `typecheck` and `test:coverage`.
+   - It bumps the version, then runs `build`, `size` and `smoke`.
+   - It updates `CHANGELOG.md`, commits `chore: release vX.Y.Z`, creates the annotated tag `vX.Y.Z` and pushes both.
+   - It does not publish to npm or create the GitHub release.
+2. **On GitHub:** the pushed tag triggers `.github/workflows/publish.yml`.
+   - It runs the checks again.
+   - It runs `pnpm publish --provenance` through npm trusted publishing (OIDC).
+   - It creates the GitHub release, using this version's section of `CHANGELOG.md` as the notes.
 
-npm authentication:
+`pnpm release --dry-run` shows what would happen without changing anything.
 
-- **Preferred: trusted publishing (OIDC).** On npmjs.com → package → Settings → Trusted publishing, add GitHub Actions with repo `jef-srl/shopify-fetch-limited` and workflow `release.yml`. No secret is needed.
-- **First publish, or before OIDC is set up:** add a granular npm token with publish rights as the `NPM_TOKEN` repository secret. Remove it once trusted publishing works.
-- If `main` is protected, allow `github-actions[bot]` to push the release commit and tag.
-
-Locally, `pnpm release --dry-run` shows what would happen without changing anything.
+Trusted publishing is configured on npmjs.com → package → Settings → Trusted publishing, with GitHub Actions, repo `jef-srl/shopify-fetch-limited` and workflow `publish.yml`.

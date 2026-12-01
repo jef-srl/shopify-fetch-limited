@@ -64,7 +64,7 @@ pnpm lint && pnpm typecheck && pnpm test:coverage   # 100% coverage enforced
 pnpm build && pnpm size && pnpm smoke               # tsdown → dist/, ≤ 1.5 KB gzip, runtime smoke test
 ```
 
-Releases are published from GitHub Actions with [release-it](https://github.com/release-it/release-it). See [CLAUDE.md](CLAUDE.md#release) for the details.
+To release, run `pnpm release` ([release-it](https://github.com/release-it/release-it)). It bumps the version, updates `CHANGELOG.md`, then tags and pushes. The tag triggers the GitHub Actions workflow that publishes to npm with provenance and creates the GitHub release. See [CLAUDE.md](CLAUDE.md#release).
 
 ## License
 
