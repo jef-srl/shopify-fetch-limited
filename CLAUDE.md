@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-`shopify-fetch-limited` is a TypeScript library published on npm (MIT). It exposes `getRateLimitedFetch(options?)`, which returns a `typeof fetch` that limits concurrency (`limit`) and starts per second (`throttle`). On Shopify rate limits (HTTP 429 with `Retry-After`, or GraphQL 200 with `THROTTLED`) it pauses every request of that instance and retries.
+`shopify-fetch-limited` is a TypeScript library published on npm (MIT). It exposes `makeRateLimitedFetch(options?)`, which returns a `typeof fetch` that limits concurrency (`limit`) and starts per second (`throttle`). On Shopify rate limits (HTTP 429 with `Retry-After`, or GraphQL 200 with `THROTTLED`) it pauses every request of that instance and retries.
 
-Queueing, pausing and retrying live in [`rate-limited-fetch`](https://github.com/jef-srl/rate-limited-fetch) (repo `jef-srl/rate-limited-fetch`), the only runtime dependency. This package only adds the Shopify detector and the `detectGraphqlThrottle` option. Fix generic behaviour there, not here.
+Queueing, pausing and retrying live in [`rate-limited-fetch`](https://github.com/jef-srl/rate-limited-fetch) (repo `jef-srl/rate-limited-fetch`), the only runtime dependency. This package only adds the Shopify detector and the `detectGraphqlThrottle` option. Fix generic behaviour there, not here. `akeneo-fetch-limited` is the sibling preset for Akeneo.
 
 ## Commands
 
@@ -22,7 +22,7 @@ Run `format:check`, `lint`, `typecheck`, `test:coverage`, `build`, `size` and `s
 
 ## Layout
 
-- `src/index.ts`: `getRateLimitedFetch`, a thin wrapper over the core one that picks the detector (`detect` option, else `detectShopifyThrottle`, else `detect429` when `detectGraphqlThrottle` is false). Re-exports `detect429`, `parseRetryAfter` and the core types.
+- `src/index.ts`: `makeRateLimitedFetch`, a thin wrapper over the core one that picks the detector (`detect` option, else `detectShopifyThrottle`, else `detect429` when `detectGraphqlThrottle` is false). Re-exports `detect429`, `parseRetryAfter` and the core types.
 - `src/shopify.ts`: `graphqlThrottleWaitMs` (pure) and `detectShopifyThrottle(res, req)`. The detector never consumes the response body; it reads `res.clone()`. It returns `waitMs: 0` when the wait cannot be computed, so the core applies `defaultRetryAfterMs`.
 - `test/`: one file per module. `fetch.test.ts` also runs under happy-dom and covers only the Shopify wiring; scheduler and retry behaviour are tested in the core. Use fake timers and inject a mock `fetch`.
 - `scripts/check-size.mjs`, `scripts/smoke.mjs`: plain Node scripts, outside lint and typecheck. They must keep running on Node 18. In CI the Node 18/20 job unpacks only the runtime dependency (`npm pack`) into `node_modules` before the smoke test.

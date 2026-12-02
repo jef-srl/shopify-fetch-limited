@@ -1,6 +1,6 @@
 import {
   detect429,
-  getRateLimitedFetch as getCoreFetch,
+  makeRateLimitedFetch as makeCoreFetch,
   type RateLimitedFetchOptions as CoreOptions,
 } from 'rate-limited-fetch';
 import { detectShopifyThrottle } from './shopify';
@@ -15,11 +15,12 @@ export interface RateLimitedFetchOptions extends CoreOptions {
 }
 
 /**
- * Returns a `fetch` that limits concurrency (`limit`), start rate (`throttle` per second)
+ * Makes a new `fetch` that limits concurrency (`limit`), start rate (`throttle` per second)
  * and, on Shopify rate limiting (HTTP 429 or GraphQL THROTTLED), pauses every request of
  * this instance and retries the throttled one first once the wait is over.
+ * Every call makes an independent instance: queue, throttle window and pause are never shared.
  */
-export function getRateLimitedFetch(options: RateLimitedFetchOptions = {}): typeof fetch {
+export function makeRateLimitedFetch(options: RateLimitedFetchOptions = {}): typeof fetch {
   const { detectGraphqlThrottle = true, detect, ...rest } = options;
-  return getCoreFetch({ ...rest, detect: detect ?? (detectGraphqlThrottle ? detectShopifyThrottle : detect429) });
+  return makeCoreFetch({ ...rest, detect: detect ?? (detectGraphqlThrottle ? detectShopifyThrottle : detect429) });
 }

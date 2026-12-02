@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getRateLimitedFetch } from '../src/index';
+import { makeRateLimitedFetch } from '../src/index';
 
 // Queueing, pausing, retries and aborts are tested in rate-limited-fetch: these tests cover
 // the Shopify preset wired into it.
@@ -54,11 +54,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('getRateLimitedFetch (Shopify)', () => {
+describe('makeRateLimitedFetch (Shopify)', () => {
   it('waits Retry-After on 429 and retries', async () => {
     const m = mockFetch([() => tooMany('2.0')]);
     const onThrottle = vi.fn();
-    const f = getRateLimitedFetch({ fetch: m.fn, onThrottle });
+    const f = makeRateLimitedFetch({ fetch: m.fn, onThrottle });
     const p = f(REST);
     await vi.advanceTimersByTimeAsync(2000);
     expect((await p).status).toBe(200);
@@ -69,7 +69,7 @@ describe('getRateLimitedFetch (Shopify)', () => {
   it('retries GraphQL THROTTLED responses after the restore time, with the same body', async () => {
     const m = mockFetch([throttled]);
     const onThrottle = vi.fn();
-    const f = getRateLimitedFetch({ fetch: m.fn, limit: 1, onThrottle });
+    const f = makeRateLimitedFetch({ fetch: m.fn, limit: 1, onThrottle });
     const p = f(GQL, gqlInit);
     await vi.advanceTimersByTimeAsync(1000);
     const res = await p;
@@ -83,7 +83,7 @@ describe('getRateLimitedFetch (Shopify)', () => {
 
   it('uses defaultRetryAfterMs when THROTTLED has no cost info', async () => {
     const m = mockFetch([() => throttled(false)]);
-    const f = getRateLimitedFetch({ fetch: m.fn, defaultRetryAfterMs: 300 });
+    const f = makeRateLimitedFetch({ fetch: m.fn, defaultRetryAfterMs: 300 });
     const p = f(GQL, gqlInit);
     await vi.advanceTimersByTimeAsync(300);
     await p;
@@ -92,7 +92,7 @@ describe('getRateLimitedFetch (Shopify)', () => {
 
   it('only handles 429 when detectGraphqlThrottle is false', async () => {
     const m = mockFetch([throttled, () => tooMany('1')]);
-    const f = getRateLimitedFetch({ fetch: m.fn, detectGraphqlThrottle: false });
+    const f = makeRateLimitedFetch({ fetch: m.fn, detectGraphqlThrottle: false });
     expect((await f(GQL, gqlInit)).status).toBe(200);
     expect(m.calls).toHaveLength(1);
     const p = f(REST);
@@ -104,7 +104,7 @@ describe('getRateLimitedFetch (Shopify)', () => {
   it('uses a custom detector instead of the Shopify one', async () => {
     const m = mockFetch([throttled]);
     const detect = vi.fn(() => undefined);
-    const f = getRateLimitedFetch({ fetch: m.fn, detect });
+    const f = makeRateLimitedFetch({ fetch: m.fn, detect });
     await f(GQL, gqlInit);
     expect(detect).toHaveBeenCalledTimes(1);
     expect(m.calls).toHaveLength(1);
@@ -114,7 +114,7 @@ describe('getRateLimitedFetch (Shopify)', () => {
     const m = mockFetch([]);
     vi.stubGlobal('fetch', m.fn);
     try {
-      expect((await getRateLimitedFetch()(REST)).status).toBe(200);
+      expect((await makeRateLimitedFetch()(REST)).status).toBe(200);
       expect(m.calls).toHaveLength(1);
     } finally {
       vi.unstubAllGlobals();
