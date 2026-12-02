@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/jef-srl/shopify-fetch-limited/compare/v0.2.0...v0.3.0) (2026-12-02)
+
+### ⚠ BREAKING CHANGES
+
+* getRateLimitedFetch is now makeRateLimitedFetch. An
+  invalid limit or throttle now throws a TypeError.
+
+### Features
+
+* rename getRateLimitedFetch to makeRateLimitedFetch ([c490367](https://github.com/jef-srl/shopify-fetch-limited/commit/c490367af17d683832bae1770c04ca1bf241931cf67a2b4ad25825c2e3b154f8))
+
 ## [0.2.0](https://github.com/jef-srl/shopify-fetch-limited/compare/v0.1.1...v0.2.0) (2026-12-01)
 
 ### ⚠ BREAKING CHANGES
